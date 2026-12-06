@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Keyboard, Layers3, RotateCcw, Sparkles } from "lucide-react";
 import { shortDate, type Card, type Grade } from "@/lib/study";
 import { FillBlankCard } from "./fill-blank-card";
@@ -11,6 +11,7 @@ export function StudySession({
   cards: Card[]; deckTitle?: string; practice: boolean; today: string;
   onExit: () => void; onGrade: (card: Card, grade: Grade) => Promise<boolean>;
 }) {
+  const faceId = useId();
   const [queue, setQueue] = useState(() => cards.filter((card) => practice || card.due_on <= today).map((card) => card.id));
   const [position, setPosition] = useState(0);
   const [revealedId, setRevealedId] = useState<string | null>(null);
@@ -54,11 +55,23 @@ export function StudySession({
         <progress max={queue.length} value={activeIndex + 1} aria-label="Tiến độ phiên học" />
       </div>
       {mode === "fill" ? <FillBlankCard key={card.id} card={card} onAnswered={() => setAnsweredId(card.id)} />
-      : <button className={`study-flashcard ${flipped ? "is-flipped" : ""}`} onClick={() => setRevealedId(flipped ? null : card.id)} disabled={saving} aria-label={flipped ? "Xem mặt tiếng Anh" : "Lật thẻ xem nghĩa"}>
-        <span className="study-language">{flipped ? "Tiếng Việt" : "Tiếng Anh"}</span>
-        <strong lang={flipped ? "vi" : "en"}>{flipped ? card.vietnamese : card.english}</strong>
-        {flipped && card.example && <span className="study-example" lang="en">{card.example}</span>}
-        <span className="flip-hint"><RotateCcw size={16} /> {flipped ? "Lật về mặt trước" : "Bấm để xem nghĩa"}</span>
+      : <button key={card.id} type="button" className={`study-flashcard ${flipped ? "is-flipped" : ""}`}
+        onClick={() => setRevealedId(flipped ? null : card.id)} disabled={saving}
+        aria-label={flipped ? "Xem mặt tiếng Anh" : "Lật thẻ xem nghĩa"}
+        aria-describedby={flipped ? `${faceId}-vi${card.example ? ` ${faceId}-example` : ""}` : `${faceId}-en`}>
+        <span className="study-flashcard-inner">
+          <span className="study-flashcard-face" aria-hidden={flipped}>
+            <span className="study-language">Tiếng Anh</span>
+            <strong id={`${faceId}-en`} lang="en">{card.english}</strong>
+            <span className="flip-hint"><RotateCcw size={16} /> Bấm để xem nghĩa</span>
+          </span>
+          <span className="study-flashcard-face study-flashcard-back" aria-hidden={!flipped}>
+            <span className="study-language">Tiếng Việt</span>
+            <strong id={`${faceId}-vi`} lang="vi">{card.vietnamese}</strong>
+            {card.example && <span id={`${faceId}-example`} className="study-example" lang="en">{card.example}</span>}
+            <span className="flip-hint"><RotateCcw size={16} /> Lật về mặt trước</span>
+          </span>
+        </span>
       </button>}
       {practice ? <div className="practice-actions">
         <button className="button secondary" disabled={activeIndex === 0} onClick={() => navigate(activeIndex - 1)}><ChevronLeft size={17} /> Thẻ trước</button>
