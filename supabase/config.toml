@@ -1,0 +1,8 @@
+project_id = "wordroom"
+
+[auth]
+enabled = true
+enable_signup = false
+
+[functions.send-reminders]
+verify_jwt = false
