@@ -150,6 +150,20 @@ svg { flex: none; }
 .next-date { font-size: 12px; color: var(--muted); white-space: nowrap; }
 
 .study-page { width: min(100%, 720px); margin-inline: auto; }
+.study-mode { margin-bottom: 15px; }
+.study-mode button { min-height: 40px; padding: 7px 13px; font-size: 14px; }
+.fill-card { display: grid; gap: 14px; border-color: #ded0f8; border-radius: 20px; padding: clamp(16px, 4vw, 32px); background: linear-gradient(145deg, #fff, #f7f1ff); }
+.fill-sentence { font-size: clamp(20px, 4vw, 30px); color: #32204c; font-weight: 700; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; }
+.fill-blank { color: var(--purple-deep); padding-inline: 4px; background: #eee4ff; border-radius: 6px; white-space: nowrap; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fill-hint { color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+.fill-label { display: grid; gap: 7px; font-size: 14px; font-weight: 700; }
+.fill-label input { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid #d6c7eb; border-radius: 9px; background: #fff; color: var(--ink); font-size: 16px; }
+.fill-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fill-result { display: flex; gap: 9px; align-items: flex-start; border-radius: 10px; padding: 12px; background: #eee6ff; color: #4e3385; overflow-wrap: anywhere; }
+.fill-result p { margin-top: 4px; }
+.fill-result.fill-correct { background: #e1f5e8; color: #256443; }
+.fill-result.fill-incorrect { background: #fff0e6; color: #85421c; }
 .study-progress { display: flex; align-items: center; gap: 16px; font-size: 13px; font-weight: 700; color: #6b547c; margin-bottom: 12px; }
 .study-progress progress { flex: 1; accent-color: var(--purple); height: 11px; border: 0; }
 .study-flashcard { width: 100%; min-height: 276px; border: 1px solid #ded0f8; border-radius: 20px; background: linear-gradient(145deg, #fff, #f2eaff); color: #32204c; box-shadow: 0 10px 26px #4b2e7c0e; padding: 21px clamp(16px, 4vw, 36px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; overflow-wrap: anywhere; }
