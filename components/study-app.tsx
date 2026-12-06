@@ -12,11 +12,13 @@ import { localDay, nextReview, type Card, type CardInput, type Deck, type DeckIn
 import { Brand } from "./branding";
 import { Dashboard, DeckIcon } from "./dashboard";
 import { CardEditor, DeckEditor, EditorDialog, SettingsView } from "./editors";
+import { ImportEditor } from "./import-editor";
 import { CardDue, StudySession } from "./study-session";
 
 const demoStorage = "wordroom-v1";
 type DialogState =
   | { kind: "deck"; deck?: Deck }
+  | { kind: "import" }
   | { kind: "card"; deckId: string; card?: Card }
   | { kind: "delete"; id: string; name: string; target: "deck" | "card" };
 
@@ -93,7 +95,6 @@ export function StudyApp({
       setError("");
       setFeedback("");
     };
-    onHistory();
     window.addEventListener("popstate", onHistory);
     return () => window.removeEventListener("popstate", onHistory);
   }, [demo, initial]);
@@ -189,6 +190,32 @@ export function StudyApp({
         saveDemo({ ...dataRef.current, cards });
       }
       setDialog(null);
+      await refreshAfterSave();
+    });
+  }
+
+  function importDeck(id: string, title: string, cards: CardInput[]) {
+    void mutate(async () => {
+      if (db) {
+        const { error: issue } = await db.rpc("import_vocabulary", {
+          deck_uuid: id, deck_title: title, vocabulary: cards,
+        });
+        if (issue) throw new Error(saveError);
+      } else {
+        const current = dataRef.current;
+        const today = localDay();
+        saveDemo({
+          ...current,
+          today,
+          reviewed: today === current.today ? current.reviewed : 0,
+          decks: [...current.decks, { id, title, description: "", theme: "violet" }],
+          cards: [...current.cards, ...cards.map((card) => ({
+            ...card, id: crypto.randomUUID(), deck_id: id, due_on: today, stage: 0, version: 0,
+          }))],
+        });
+      }
+      setDialog(null);
+      navigate("deck", id);
       await refreshAfterSave();
     });
   }
@@ -298,12 +325,13 @@ export function StudyApp({
           </li>)}</ul> : <div className="empty surface"><span className="stat-icon theme-violet"><BookOpen size={22} /></span><h3>Bộ này chưa có thẻ</h3><p>Thêm từ hoặc cụm từ tiếng Anh đầu tiên của bạn.</p></div>}
         </> : view.page === "deck" ? <div className="empty surface"><CircleHelp size={25} /><h2>Không tìm thấy bộ thẻ</h2><button className="button primary" onClick={() => navigate("library")}>Xem bộ thẻ của tôi</button></div>
         : <Dashboard key={view.page} data={data} library={view.page === "library"} onLibrary={() => navigate("library")}
-          onReview={() => navigate("review")} onDeck={(id) => navigate("deck", id)} onNew={() => openDialog({ kind: "deck" })} />}
+          onReview={() => navigate("review")} onDeck={(id) => navigate("deck", id)} onNew={() => openDialog({ kind: "deck" })} onImport={() => openDialog({ kind: "import" })} />}
       {!dialog && (error || (feedback && view.page !== "settings")) && <p className={`feedback ${error ? "is-error" : ""}`} role={error ? "alert" : "status"}>{error || feedback}</p>}
       <footer className="app-footer"><span>Wordroom · Góc học từ vựng</span><span>Giờ Việt Nam · UTC+7</span></footer>
     </main>
 
     {dialog?.kind === "deck" && <DeckEditor {...actionProps} deck={dialog.deck} onSave={(input) => saveDeck(input, dialog.deck?.id)} />}
+    {dialog?.kind === "import" && <ImportEditor {...actionProps} onSave={importDeck} />}
     {dialog?.kind === "card" && <CardEditor {...actionProps} card={dialog.card} onSave={(input) => saveCard(input, dialog.deckId, dialog.card?.id)} />}
     {dialog?.kind === "delete" && <EditorDialog title={dialog.target === "deck" ? "Xóa bộ thẻ?" : "Xóa thẻ từ?"} onClose={actionProps.onClose}>
       <p className="delete-copy">Bạn sẽ xóa <strong>{dialog.name}</strong>{dialog.target === "deck" ? " cùng tất cả thẻ trong bộ" : ""}.</p>

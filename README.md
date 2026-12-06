@@ -11,6 +11,18 @@ npm run dev
 
 Mở [localhost:3000](http://localhost:3000). Khi chưa cấu hình Supabase, Wordroom mở bản mẫu và lưu thay đổi trong trình duyệt. Khi đã cấu hình, có thể mở riêng bản mẫu bằng `/?demo=1`.
 
+## Nhập bộ thẻ từ tệp
+
+Trong **Tổng quan** hoặc **Bộ thẻ của tôi**, chọn **Nhập từ tệp**. Wordroom đọc tệp UTF-8 dạng CSV, TSV hoặc TXT. Dùng cột tiếng Anh, nghĩa tiếng Việt và câu ví dụ tùy chọn. Có thể nhập danh sách chỉ có từ tiếng Anh rồi điền nghĩa trong phần xem trước.
+
+```csv
+english,vietnamese,example
+hello,xin chào,"Hello, everyone!"
+practice,luyện tập,I practice every day.
+```
+
+Tệp TSV dùng tab giữa các cột. Tệp TXT có thể dùng mỗi dòng một từ hoặc dạng `hello - xin chào`. Xem trước, sửa hoặc bỏ các dòng cần thiết rồi chọn **Tạo bộ thẻ từ tệp**. Thẻ mới có thể ôn ngay. Mỗi lần nhập tối đa 500 thẻ và 1 MB.
+
 ## Tài khoản và đồng bộ
 
 1. Dùng một dự án Supabase dành cho Wordroom. Liên kết CLI với dự án qua `npx supabase link --project-ref <project-ref>`, rồi chạy `npx supabase db push`.

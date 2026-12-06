@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import {
-  ArrowRight, BookOpen, BriefcaseBusiness, Check, ChevronRight, Clock3,
+  ArrowRight, BookOpen, BriefcaseBusiness, Check, ChevronRight, Clock3, FileUp,
   Layers3, MessageCircle, Plane, Play, Plus, Search, Sparkles,
 } from "lucide-react";
 import { dateLabel, type Deck, type Snapshot } from "@/lib/study";
@@ -17,10 +17,10 @@ export function DeckIcon({ theme }: { theme: Deck["theme"] }) {
 }
 
 export function Dashboard({
-  data, library, onReview, onDeck, onNew, onLibrary,
+  data, library, onReview, onDeck, onNew, onImport, onLibrary,
 }: {
   data: Snapshot; library: boolean; onReview: () => void; onDeck: (id: string) => void;
-  onNew: () => void; onLibrary: () => void;
+  onNew: () => void; onImport: () => void; onLibrary: () => void;
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "due">("all");
@@ -37,13 +37,17 @@ export function Dashboard({
     (filter === "all" || Boolean(counts.get(deck.id)?.due)) &&
     (!query || `${deck.title} ${deck.description}`.toLocaleLowerCase("vi").includes(query)),
   );
+  const deckActions = <div className="deck-page-actions">
+    <button className="button secondary page-action" onClick={onImport}><FileUp size={17} /> Nhập từ tệp</button>
+    <button className="button primary page-action" onClick={onNew}><Plus size={19} /> Tạo bộ thẻ</button>
+  </div>;
 
   return <>
     {!library ? <>
       <div className="page-intro">
         <div><p className="date-line"><span />{dateLabel(data.today)}</p><h1>Tổng quan</h1>
           <p>Học từ mới hôm nay, nhớ lâu hơn mỗi ngày.</p></div>
-        <button className="button primary page-action" onClick={onNew}><Plus size={19} /> Tạo bộ thẻ</button>
+        {deckActions}
       </div>
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
@@ -61,7 +65,7 @@ export function Dashboard({
       </section>
     </> : <div className="page-intro">
       <div><h1>Bộ thẻ của tôi</h1><p>Tạo và sắp xếp từ vựng theo chủ đề bạn đang học.</p></div>
-      <button className="button primary page-action" onClick={onNew}><Plus size={19} /> Tạo bộ thẻ</button>
+      {deckActions}
     </div>}
 
     <section className="library-section" aria-labelledby={library ? undefined : "deck-heading"} aria-label={library ? "Danh sách bộ thẻ" : undefined}>

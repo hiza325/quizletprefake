@@ -7,6 +7,7 @@ import { addDays, localDay, nextReview } from "../lib/study.ts";
 const owner = "04a7c340-fa66-4f1f-bb86-ba5329e045e2";
 const other = "ef07ddbf-9dc9-4856-a736-45bb7bb095ec";
 const migration = await readFile(new URL("../supabase/migrations/20261206000000_wordroom.sql", import.meta.url), "utf8");
+const importMigration = await readFile(new URL("../supabase/migrations/20261206010000_import_vocabulary.sql", import.meta.url), "utf8");
 
 async function setup(t) {
   const db = new PGlite();
@@ -22,6 +23,7 @@ async function setup(t) {
     grant usage on schema auth to authenticated;
     insert into auth.users values ('${owner}', 'owner@example.test', now()), ('${other}', 'other@example.test', now());
     ${migration}
+    ${importMigration}
   `);
   return db;
 }
@@ -48,6 +50,31 @@ test("Vietnam calendar and demo schedule handle rollover and the five intervals"
   assert.equal(localDay(new Date("2026-12-06T17:00:00Z")), "2026-12-07");
   assert.equal(addDays("2026-12-31", 1), "2027-01-01");
   assert.deepEqual(nextReview(5, "remembered", "2026-12-06"), { stage: 5, due_on: "2027-01-05" });
+});
+
+test("vocabulary import is atomic, owner-only, retry-safe, ordered, and immediately due", async (t) => {
+  const db = await setup(t);
+  const deck = "57ad898f-397e-4850-9c72-b44473ca7607";
+  const rows = [
+    { english: " hello ", vietnamese: "xin chào", example: "Hello, everyone!" },
+    { english: "practice", vietnamese: "luyện tập" },
+  ];
+  const sql = "select import_vocabulary($1, $2, $3::jsonb) as id";
+  await asUser(db, owner);
+  await assert.rejects(call(db, sql, [deck, "Import test", JSON.stringify([...rows, { english: "no meaning" }])]), { code: "22023" });
+  assert.equal((await call(db, "select study_snapshot() as snapshot")).snapshot.decks.length, 0);
+  assert.equal((await call(db, sql, [deck, "Import test", JSON.stringify(rows)])).id, deck);
+  assert.equal((await call(db, sql, [deck, "Import test", JSON.stringify(rows)])).id, deck);
+  const { snapshot } = await call(db, "select study_snapshot() as snapshot");
+  assert.equal(snapshot.decks.length, 1);
+  assert.deepEqual(snapshot.cards.map((card) => [card.english, card.vietnamese, card.example, card.due_on]), [
+    ["hello", "xin chào", "Hello, everyone!", snapshot.today],
+    ["practice", "luyện tập", "", snapshot.today],
+  ]);
+  await asUser(db, other);
+  await assert.rejects(call(db, sql, [deck, "Import test", JSON.stringify(rows)]), { code: "42501" });
+  await db.exec("set role anon");
+  await assert.rejects(call(db, sql, [deck, "Import test", JSON.stringify(rows)]), { code: "42501" });
 });
 
 test("ownership, daily snapshots, atomic reviews, and CRUD", async (t) => {

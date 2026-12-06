@@ -5,14 +5,14 @@ import { Bell, Clock3, Mail, X } from "lucide-react";
 import { themes, type Card, type CardInput, type Deck, type DeckInput, type Theme, type Settings } from "@/lib/study";
 import { themeLabels } from "./dashboard";
 
-export function EditorDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function EditorDialog({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
     return () => element?.close();
   }, []);
-  return <dialog ref={dialog} className="dialog" aria-labelledby="dialog-title" onCancel={(e) => { e.preventDefault(); onClose(); }}>
+  return <dialog ref={dialog} className={wide ? "dialog dialog-wide" : "dialog"} aria-labelledby="dialog-title" onCancel={(e) => { e.preventDefault(); onClose(); }}>
     <div className="dialog-heading"><h2 id="dialog-title">{title}</h2><button type="button" onClick={onClose} className="icon-button" aria-label="Đóng"><X size={21} /></button></div>
     {children}
   </dialog>;
