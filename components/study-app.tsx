@@ -220,6 +220,10 @@ export function StudyApp({
     });
   }
 
+  function confirmDeckDeletion(deck: Deck) {
+    openDialog({ kind: "delete", id: deck.id, name: deck.title, target: "deck" });
+  }
+
   function deleteItem(state: Extract<DialogState, { kind: "delete" }>) {
     void mutate(async () => {
       const { id, target } = state;
@@ -232,7 +236,10 @@ export function StudyApp({
           cards: current.cards.filter((card) => target === "deck" ? card.deck_id !== id : card.id !== id) });
       }
       setDialog(null);
-      if (target === "deck") navigate("library");
+      if (target === "deck") {
+        if (view.page === "deck" && view.deckId === id) navigate("library");
+        setFeedback("Đã xóa bộ thẻ.");
+      }
       await refreshAfterSave();
     });
   }
@@ -308,7 +315,7 @@ export function StudyApp({
           <div className="page-intro detail-intro">
             <div><DeckIcon theme={selected.theme} /><h1>{selected.title}</h1><p>{selected.description || "Bộ từ vựng Anh–Việt"}</p></div>
             <div className="detail-edit"><button className="button secondary" onClick={() => openDialog({ kind: "deck", deck: selected })}><Pencil size={16} /> Sửa bộ thẻ</button>
-              <button className="icon-button delete-button" aria-label="Xóa bộ thẻ" onClick={() => openDialog({ kind: "delete", id: selected.id, name: selected.title, target: "deck" })}><Trash2 size={19} /></button></div>
+              <button className="button secondary delete-button" onClick={() => confirmDeckDeletion(selected)}><Trash2 size={17} /> Xóa bộ thẻ</button></div>
           </div>
           <div className="detail-actions">
             <button className="button primary" disabled={!studyCards.some((card) => card.due_on <= data.today)} onClick={() => navigate("review", selected.id)}><Clock3 size={17} /> Ôn thẻ đến hạn</button>
@@ -325,7 +332,8 @@ export function StudyApp({
           </li>)}</ul> : <div className="empty surface"><span className="stat-icon theme-violet"><BookOpen size={22} /></span><h3>Bộ này chưa có thẻ</h3><p>Thêm từ hoặc cụm từ tiếng Anh đầu tiên của bạn.</p></div>}
         </> : view.page === "deck" ? <div className="empty surface"><CircleHelp size={25} /><h2>Không tìm thấy bộ thẻ</h2><button className="button primary" onClick={() => navigate("library")}>Xem bộ thẻ của tôi</button></div>
         : <Dashboard key={view.page} data={data} library={view.page === "library"} onLibrary={() => navigate("library")}
-          onReview={() => navigate("review")} onDeck={(id) => navigate("deck", id)} onNew={() => openDialog({ kind: "deck" })} onImport={() => openDialog({ kind: "import" })} />}
+          onReview={() => navigate("review")} onDeck={(id) => navigate("deck", id)} onDelete={confirmDeckDeletion}
+          onNew={() => openDialog({ kind: "deck" })} onImport={() => openDialog({ kind: "import" })} />}
       {!dialog && (error || (feedback && view.page !== "settings")) && <p className={`feedback ${error ? "is-error" : ""}`} role={error ? "alert" : "status"}>{error || feedback}</p>}
       <footer className="app-footer"><span>Wordroom · Góc học từ vựng</span><span>Giờ Việt Nam · UTC+7</span></footer>
     </main>
@@ -334,10 +342,10 @@ export function StudyApp({
     {dialog?.kind === "import" && <ImportEditor {...actionProps} onSave={importDeck} />}
     {dialog?.kind === "card" && <CardEditor {...actionProps} card={dialog.card} onSave={(input) => saveCard(input, dialog.deckId, dialog.card?.id)} />}
     {dialog?.kind === "delete" && <EditorDialog title={dialog.target === "deck" ? "Xóa bộ thẻ?" : "Xóa thẻ từ?"} onClose={actionProps.onClose}>
-      <p className="delete-copy">Bạn sẽ xóa <strong>{dialog.name}</strong>{dialog.target === "deck" ? " cùng tất cả thẻ trong bộ" : ""}.</p>
+      <p className="delete-copy">{dialog.target === "deck" ? <>Bộ <strong>{dialog.name}</strong>, tất cả thẻ và tiến độ ôn trong bộ sẽ bị xóa vĩnh viễn.</> : <>Bạn sẽ xóa <strong>{dialog.name}</strong>.</>}</p>
       {error && <p role="alert" className="form-error">{error}</p>}
-      <div className="dialog-actions"><button className="button secondary" onClick={actionProps.onClose}>Hủy</button>
-        <button className="button danger" disabled={busy} onClick={() => deleteItem(dialog)}>{busy ? "Đang xóa…" : "Xóa"}</button></div>
+      <div className="dialog-actions"><button className="button secondary" autoFocus disabled={busy} onClick={actionProps.onClose}>Hủy</button>
+        <button className="button danger" disabled={busy} onClick={() => deleteItem(dialog)}>{busy ? "Đang xóa…" : dialog.target === "deck" ? "Xóa bộ thẻ" : "Xóa"}</button></div>
     </EditorDialog>}
   </div>;
 }

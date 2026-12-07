@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import {
-  ArrowRight, BookOpen, BriefcaseBusiness, Check, ChevronRight, Clock3, FileUp,
-  Layers3, MessageCircle, Plane, Play, Plus, Search, Sparkles,
+  ArrowRight, BookOpen, BriefcaseBusiness, Check, Clock3, FileUp,
+  Layers3, MessageCircle, Plane, Play, Plus, Search, Sparkles, Trash2,
 } from "lucide-react";
 import { dateLabel, type Deck, type Snapshot } from "@/lib/study";
 import { FlashcardArt } from "./branding";
@@ -17,10 +17,10 @@ export function DeckIcon({ theme }: { theme: Deck["theme"] }) {
 }
 
 export function Dashboard({
-  data, library, onReview, onDeck, onNew, onImport, onLibrary,
+  data, library, onReview, onDeck, onDelete, onNew, onImport, onLibrary,
 }: {
   data: Snapshot; library: boolean; onReview: () => void; onDeck: (id: string) => void;
-  onNew: () => void; onImport: () => void; onLibrary: () => void;
+  onDelete: (deck: Deck) => void; onNew: () => void; onImport: () => void; onLibrary: () => void;
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "due">("all");
@@ -81,13 +81,17 @@ export function Dashboard({
       {shown.length ? <div className="deck-grid">
         {shown.map((deck) => {
           const count = counts.get(deck.id) ?? { all: 0, due: 0 };
-          return <button key={deck.id} className="deck-tile" onClick={() => onDeck(deck.id)}>
-            <span className="deck-tile-top"><DeckIcon theme={deck.theme} /><ChevronRight size={18} className="tile-arrow" /></span>
-            <strong>{deck.title}</strong>
-            <span className="deck-description">{deck.description || "Bộ từ vựng cá nhân"}</span>
-            <span className="deck-meta"><span><Layers3 size={14} /> {count.all} thẻ</span>
-              {count.due > 0 && <span className="due-badge">{count.due} đến hạn</span>}</span>
-          </button>;
+          return <div key={deck.id} className="deck-tile-wrap">
+            <button type="button" className="deck-tile" onClick={() => onDeck(deck.id)}>
+              <span className="deck-tile-top"><DeckIcon theme={deck.theme} /></span>
+              <strong>{deck.title}</strong>
+              <span className="deck-description">{deck.description || "Bộ từ vựng cá nhân"}</span>
+              <span className="deck-meta"><span><Layers3 size={14} /> {count.all} thẻ</span>
+                {count.due > 0 && <span className="due-badge">{count.due} đến hạn</span>}</span>
+            </button>
+            <button type="button" className="icon-button delete-button deck-tile-delete" aria-label={`Xóa bộ thẻ ${deck.title}`}
+              title="Xóa bộ thẻ" onClick={() => onDelete(deck)}><Trash2 size={18} /></button>
+          </div>;
         })}
       </div> : <div className="empty surface"><span className="stat-icon theme-violet"><Layers3 size={22} /></span>
         <h3>{data.decks.length ? "Không tìm thấy bộ thẻ" : "Bạn chưa có bộ thẻ nào"}</h3>
