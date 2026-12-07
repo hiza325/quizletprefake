@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { dateLabel, type Deck, type Snapshot } from "@/lib/study";
 import { FlashcardArt } from "./branding";
+import { StreakCard } from "./streak-card";
 
 export const themeLabels = { violet: "Tím", peach: "Cam", mint: "Xanh lá", blue: "Xanh dương" };
 const deckIcons = { violet: MessageCircle, peach: Plane, mint: BriefcaseBusiness, blue: BookOpen };
@@ -63,6 +64,7 @@ export function Dashboard({
         <div className="stat"><span className="stat-icon theme-peach"><Clock3 size={20} /></span><div><span>Đến hạn ôn</span><strong>{dueCount}</strong></div></div>
         <div className="stat"><span className="stat-icon theme-mint"><Check size={22} /></span><div><span>Đã ôn hôm nay</span><strong>{data.reviewed}</strong></div></div>
       </section>
+      {data.streak && <StreakCard streak={data.streak} today={data.today} />}
     </> : <div className="page-intro">
       <div><h1>Bộ thẻ của tôi</h1><p>Tạo và sắp xếp từ vựng theo chủ đề bạn đang học.</p></div>
       {deckActions}

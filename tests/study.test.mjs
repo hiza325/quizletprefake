@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { addDays, localDay, nextReview } from "../lib/study.ts";
+import { addDays, localDay, nextReview, summarizeStudyDays } from "../lib/study.ts";
 
 const owner = "04a7c340-fa66-4f1f-bb86-ba5329e045e2";
 const other = "ef07ddbf-9dc9-4856-a736-45bb7bb095ec";
 const migration = await readFile(new URL("../supabase/migrations/20261206000000_wordroom.sql", import.meta.url), "utf8");
 const importMigration = await readFile(new URL("../supabase/migrations/20261206010000_import_vocabulary.sql", import.meta.url), "utf8");
+const streakMigration = await readFile(new URL("../supabase/migrations/20261208010000_study_streak.sql", import.meta.url), "utf8");
 
-async function setup(t) {
+async function setup(t, includeStreak = true) {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`
@@ -24,6 +25,7 @@ async function setup(t) {
     insert into auth.users values ('${owner}', 'owner@example.test', now()), ('${other}', 'other@example.test', now());
     ${migration}
     ${importMigration}
+    ${includeStreak ? streakMigration : ""}
   `);
   return db;
 }
@@ -50,6 +52,41 @@ test("Vietnam calendar and demo schedule handle rollover and the five intervals"
   assert.equal(localDay(new Date("2026-12-06T17:00:00Z")), "2026-12-07");
   assert.equal(addDays("2026-12-31", 1), "2027-01-01");
   assert.deepEqual(nextReview(5, "remembered", "2026-12-06"), { stage: 5, due_on: "2027-01-05" });
+});
+
+test("demo streak deduplicates days and retains the record after a missed day", () => {
+  const days = ["2026-12-30", "2027-01-01", "2026-12-31", "2027-01-01"];
+  assert.deepEqual(summarizeStudyDays(days, "2027-01-02"), {
+    current: 3, longest: 3, recent: ["2026-12-30", "2026-12-31", "2027-01-01"],
+  });
+  assert.deepEqual(summarizeStudyDays([...days, "2027-01-10"], "2027-01-10"), {
+    current: 1, longest: 3, recent: ["2027-01-10"],
+  });
+  assert.equal(summarizeStudyDays(days, "2027-01-03").current, 0);
+});
+
+test("streak backfills local review dates, records successful grades, and survives deck deletion", async (t) => {
+  const db = await setup(t, false);
+  const { deck, card, today } = await seed(db);
+  const twoDaysAgo = addDays(today, -2);
+  const yesterday = addDays(today, -1);
+  await db.exec("reset role");
+  await db.query(`insert into reviews (card_id, user_id, prior_version, rating, due_on, reviewed_at)
+    values ($1, $2, 10, 'remembered', $3, $4), ($1, $2, 11, 'remembered', $3, $5),
+      ($1, $2, 12, 'hard', $3, $5)`, [
+    card, owner, today, `${twoDaysAgo}T23:59:59+07:00`, `${yesterday}T00:00:00+07:00`,
+  ]);
+  await db.exec(streakMigration);
+  await asUser(db, owner);
+  const streak = async () => (await call(db, "select study_snapshot() -> 'streak' as value")).value;
+  assert.deepEqual(await streak(), { current: 2, longest: 2, recent: [twoDaysAgo, yesterday] });
+  assert.equal((await call(db, "select grade_card($1, 0, 'remembered') as applied", [card])).applied, true);
+  assert.equal((await call(db, "select grade_card($1, 0, 'remembered') as applied", [card])).applied, false);
+  await db.query("delete from decks where id = $1", [deck]);
+  assert.deepEqual(await streak(), { current: 3, longest: 3, recent: [twoDaysAgo, yesterday, today] });
+  await assert.rejects(db.query("insert into study_days values ($1, $2)", [owner, today]), { code: "42501" });
+  await asUser(db, other);
+  assert.deepEqual(await streak(), { current: 0, longest: 0, recent: [] });
 });
 
 test("vocabulary import is atomic, owner-only, retry-safe, ordered, and immediately due", async (t) => {

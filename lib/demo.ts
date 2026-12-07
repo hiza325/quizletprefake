@@ -40,5 +40,6 @@ export function demoSnapshot(): Snapshot {
     })),
     reviewed: 0,
     settings: defaultSettings,
+    streak: { current: 0, longest: 0, recent: [] },
   };
 }

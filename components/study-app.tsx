@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { signOut } from "@/app/actions";
 import { browserClient } from "@/lib/supabase";
-import { localDay, nextReview, type Card, type CardInput, type Deck, type DeckInput, type Grade, type Settings, type Snapshot } from "@/lib/study";
+import { localDay, nextReview, summarizeStudyDays, type Card, type CardInput, type Deck, type DeckInput, type Grade, type Settings, type Snapshot } from "@/lib/study";
 import { Brand } from "./branding";
 import { Dashboard, DeckIcon } from "./dashboard";
 import { CardEditor, DeckEditor, EditorDialog, SettingsView } from "./editors";
@@ -38,11 +38,12 @@ function readNavigation() {
 function readDemo(initial: Snapshot): Snapshot {
   try {
     const item = window.localStorage.getItem(demoStorage);
-    if (!item) return initial;
-    const saved = JSON.parse(item) as Snapshot;
+    const saved = item ? JSON.parse(item) as Snapshot : initial;
     if (!Array.isArray(saved.decks) || !Array.isArray(saved.cards)) return initial;
     const today = localDay();
-    return { ...initial, decks: saved.decks, cards: saved.cards, today, reviewed: saved.today === today ? saved.reviewed : 0 };
+    const studyDays = saved.studyDays ?? (saved.reviewed > 0 ? [saved.today] : []);
+    return { ...initial, decks: saved.decks, cards: saved.cards, today, reviewed: saved.today === today ? saved.reviewed : 0,
+      studyDays, streak: summarizeStudyDays(studyDays, today) };
   } catch {
     return initial;
   }
@@ -101,18 +102,23 @@ export function StudyApp({
 
   useEffect(() => {
     const onFocus = () => {
+      if (lock.current) return;
       if (demo) {
-        const stored = readDemo(dataRef.current);
-        const today = localDay();
-        replaceData({ ...stored, today, reviewed: stored.today === today ? stored.reviewed : 0 });
-      } else if (db && !lock.current) {
+        replaceData(readDemo(dataRef.current));
+      } else if (db) {
         void db.rpc("study_snapshot").then(({ data: snapshot, error: issue }) => {
           if (!issue && snapshot && !lock.current) replaceData(snapshot as Snapshot);
         });
       }
     };
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    const dayCheck = window.setInterval(() => {
+      if (localDay() !== dataRef.current.today) onFocus();
+    }, 60_000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(dayCheck);
+    };
   }, [db, demo]);
 
   function navigate(page: string, deckId = "") {
@@ -135,8 +141,10 @@ export function StudyApp({
   }
 
   function saveDemo(next: Snapshot) {
-    window.localStorage.setItem(demoStorage, JSON.stringify(next));
-    replaceData(next);
+    const studyDays = next.studyDays ?? [];
+    const snapshot = { ...next, studyDays, streak: summarizeStudyDays(studyDays, next.today) };
+    window.localStorage.setItem(demoStorage, JSON.stringify(snapshot));
+    replaceData(snapshot);
   }
 
   async function mutate(request: () => Promise<void>, success?: () => void) {
@@ -269,7 +277,8 @@ export function StudyApp({
         const current = dataRef.current;
         const today = localDay();
         const reviewed = current.today === today ? current.reviewed : 0;
-        saveDemo({ ...current, today, reviewed: reviewed + 1,
+        const studyDays = [...new Set([...(current.studyDays ?? []), today])];
+        saveDemo({ ...current, today, reviewed: reviewed + 1, studyDays,
           cards: current.cards.map((item) => item.id === card.id
             ? { ...item, ...nextReview(item.stage, grade, today), version: item.version + 1 } : item) });
         applied = true;
@@ -308,7 +317,7 @@ export function StudyApp({
     <main className="main-content" id="main">
       {view.page === "settings" ? <SettingsView settings={data.settings} email={email} onSave={saveSettings} busy={busy} feedback={feedback} />
         : isStudy && !ready ? <p role="status">Đang tải phiên học…</p>
-        : isStudy ? <StudySession key={`${view.page}-${view.deckId}`} cards={studyCards} deckTitle={selected?.title} practice={view.page === "practice"} today={data.today}
+        : isStudy ? <StudySession key={`${view.page}-${view.deckId}-${view.page === "review" ? data.today : ""}`} cards={studyCards} deckTitle={selected?.title} practice={view.page === "practice"} today={data.today}
           onExit={() => navigate(view.deckId ? "deck" : "", view.deckId)} onGrade={gradeCard} />
         : view.page === "deck" && selected ? <>
           <button className="text-link back-link" onClick={() => navigate("library")}><ArrowLeft size={17} /> Bộ thẻ của tôi</button>
